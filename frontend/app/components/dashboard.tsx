@@ -19,16 +19,6 @@ import { getApplications } from "../lib/api";
 import { useAuth } from "./auth-provider";
 import type { Application, ApplicationStatus } from "../lib/types";
 
-const statusLabels: Record<ApplicationStatus, string> = {
-  RECEIVED: "Received",
-  INITIAL_REVIEW: "Initial Review",
-  DOCUMENT_REVIEW: "Document Review",
-  FINAL_REVIEW: "Final Review",
-  RETURNED: "Returned",
-  APPROVED: "Approved",
-  REJECTED: "Rejected",
-};
-
 function statusClass(status: ApplicationStatus) {
   const classes: Record<ApplicationStatus, string> = {
     RECEIVED: "status-blue",
@@ -44,11 +34,21 @@ function statusClass(status: ApplicationStatus) {
 }
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user, t, language } = useAuth();
 
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const statusLabels: Record<ApplicationStatus, string> = {
+    RECEIVED: t("received"),
+    INITIAL_REVIEW: t("initialReviewStatus"),
+    DOCUMENT_REVIEW: t("documentReviewStatus"),
+    FINAL_REVIEW: t("finalReviewStatus"),
+    RETURNED: t("returnedStatus"),
+    APPROVED: t("approvedStatus"),
+    REJECTED: t("rejectedStatus"),
+  };
 
   async function loadDashboard() {
     setLoading(true);
@@ -59,7 +59,9 @@ export default function Dashboard() {
       setApplications(data);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to load dashboard data.",
+        err instanceof Error
+          ? err.message
+          : t("unableDashboard")
       );
     } finally {
       setLoading(false);
@@ -72,38 +74,38 @@ export default function Dashboard() {
 
   const stats = useMemo(() => [
     {
-      label: "Total Applications",
+      label: t("totalApplications"),
       value: applications.length,
-      change: "Applications recorded",
+      change: t("applicationsRecorded"),
       icon: FileText,
       color: "green",
     },
     {
-      label: "Pending Review",
+      label: t("pendingReview"),
       value: applications.filter((app) =>
         ["RECEIVED", "INITIAL_REVIEW", "DOCUMENT_REVIEW", "FINAL_REVIEW"].includes(
           app.status,
         ),
       ).length,
-      change: "Awaiting officer action",
+      change: t("awaitingAction"),
       icon: Clock3,
       color: "amber",
     },
     {
-      label: "Approved",
+      label: t("approved"),
       value: applications.filter((app) => app.status === "APPROVED").length,
-      change: "Human decisions recorded",
+      change: t("humanDecisions"),
       icon: CheckCircle2,
       color: "blue",
     },
     {
-      label: "Returned",
+      label: t("returned"),
       value: applications.filter((app) => app.status === "RETURNED").length,
-      change: "Awaiting corrections",
+      change: t("awaitingCorrections"),
       icon: AlertCircle,
       color: "red",
     },
-  ], [applications]);
+  ], [applications, language]);
 
   const recentApplications = useMemo(
     () => [...applications]
@@ -120,17 +122,16 @@ export default function Dashboard() {
     user?.roles.includes("administrator") ||
     user?.roles.includes("scrutiny_officer");
 
-  const displayName = user?.name || user?.email || "Officer";
+  const displayName = user?.name || user?.email || t("officer");
 
   return (
     <div className="dashboard">
       <section className="welcome-section">
         <div>
-          <div className="eyebrow">RATION MITRA WORKSPACE</div>
+          <div className="eyebrow">{t("dashboardEyebrow")}</div>
           <h1>नमस्कार, {displayName} <span>👋</span></h1>
           <p>
-            Welcome to your application review workspace. Here's the
-            latest application activity.
+            {t("welcome")} {t("latestActivity")}
           </p>
         </div>
 
@@ -141,13 +142,13 @@ export default function Dashboard() {
             disabled={loading}
           >
             <RefreshCw size={15} />
-            Refresh
+            {t("refresh")}
           </button>
 
           {canCreate && (
             <Link href="/applications" className="primary-button">
               <Plus size={17} />
-              New Application
+              {t("newApplication")}
             </Link>
           )}
         </div>
@@ -155,9 +156,9 @@ export default function Dashboard() {
 
       {error && (
         <div className="application-error">
-          <strong>Unable to load dashboard.</strong>
+          <strong>{t("unableDashboard")}</strong>
           <span>{error}</span>
-          <button onClick={loadDashboard}>Try again</button>
+          <button onClick={loadDashboard}>{t("tryAgain")}</button>
         </div>
       )}
 
@@ -187,36 +188,36 @@ export default function Dashboard() {
         <div className="panel applications-panel">
           <div className="panel-heading">
             <div>
-              <h2>Recent Applications</h2>
-              <p>Latest applications recorded in the system</p>
+              <h2>{t("recentApplications")}</h2>
+              <p>{t("latestRecorded")}</p>
             </div>
 
             <Link href="/applications" className="text-link">
-              View all <ArrowUpRight size={15} />
+              {t("viewAll")} <ArrowUpRight size={15} />
             </Link>
           </div>
 
           {loading ? (
             <div className="application-state">
               <div className="loading-spinner" />
-              <p>Loading applications...</p>
+              <p>{t("loadingApplications")}</p>
             </div>
           ) : recentApplications.length === 0 ? (
             <div className="application-state">
               <FileText size={30} />
-              <strong>No applications yet</strong>
-              <p>Applications will appear here once created.</p>
+              <strong>{t("noApplications")}</strong>
+              <p>{t("applicationsAppear")}</p>
             </div>
           ) : (
             <div className="table-wrapper">
               <table>
                 <thead>
                   <tr>
-                    <th>APPLICATION</th>
-                    <th>APPLICANT</th>
-                    <th>DISTRICT</th>
-                    <th>SUBMITTED</th>
-                    <th>STATUS</th>
+                    <th>{t("application")}</th>
+                    <th>{t("applicant")}</th>
+                    <th>{t("district")}</th>
+                    <th>{t("submitted")}</th>
+                    <th>{t("status")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -236,11 +237,14 @@ export default function Dashboard() {
                       <td className="applicant-name">{app.applicant_name}</td>
                       <td>{app.district}</td>
                       <td>
-                        {new Date(app.created_at).toLocaleDateString("en-IN", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {new Date(app.created_at).toLocaleDateString(
+                          language === "mr" ? "mr-IN" : "en-IN",
+                          {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          }
+                        )}
                       </td>
                       <td>
                         <span className={`status-badge ${statusClass(app.status)}`}>
@@ -251,7 +255,7 @@ export default function Dashboard() {
                         <Link
                           href={`/applications/${app.id}`}
                           className="table-action"
-                          aria-label={`View ${app.application_number}`}
+                          aria-label={`${t("viewAll")} ${app.application_number}`}
                         >
                           <ArrowRight size={17} />
                         </Link>
@@ -265,11 +269,12 @@ export default function Dashboard() {
 
           <div className="panel-footer">
             <span>
-              Showing {loading ? "..." : recentApplications.length} of{" "}
-              {loading ? "..." : applications.length} applications
+              {t("showing")} {loading ? "..." : recentApplications.length}{" "}
+              {t("of")} {loading ? "..." : applications.length}{" "}
+              {t("applications").toLowerCase()}
             </span>
             <Link href="/applications" className="text-link">
-              Browse applications <ArrowRight size={15} />
+              {t("browseApplications")} <ArrowRight size={15} />
             </Link>
           </div>
         </div>
@@ -278,15 +283,27 @@ export default function Dashboard() {
           <div className="panel workflow-panel">
             <div className="panel-heading">
               <div>
-                <h2>Workflow Overview</h2>
-                <p>Applications currently at each stage</p>
+                <h2>{t("workflowOverview")}</h2>
+                <p>{t("applicationsAtStages")}</p>
               </div>
             </div>
 
             {[
-              { label: "Initial Review", status: "INITIAL_REVIEW", color: "fill-green" },
-              { label: "Document Review", status: "DOCUMENT_REVIEW", color: "fill-amber" },
-              { label: "Final Review", status: "FINAL_REVIEW", color: "fill-blue" },
+              {
+                label: t("initialReview"),
+                status: "INITIAL_REVIEW",
+                color: "fill-green",
+              },
+              {
+                label: t("documentReview"),
+                status: "DOCUMENT_REVIEW",
+                color: "fill-amber",
+              },
+              {
+                label: t("finalReview"),
+                status: "FINAL_REVIEW",
+                color: "fill-blue",
+              },
             ].map((stage) => {
               const count = applications.filter(
                 (app) => app.status === stage.status,
@@ -313,7 +330,7 @@ export default function Dashboard() {
             })}
 
             <Link href="/applications" className="workflow-link">
-              Explore applications <ArrowRight size={15} />
+              {t("exploreApplications")} <ArrowRight size={15} />
             </Link>
           </div>
 
@@ -321,15 +338,12 @@ export default function Dashboard() {
             <div className="ai-card-icon">
               <Sparkles size={21} />
             </div>
-            <div className="ai-card-tag">AI-ASSISTED WORKSPACE</div>
-            <h3>Smarter application reviews.</h3>
-            <p>
-              Identify potential missing information, surface discrepancies
-              and organise case summaries.
-            </p>
+            <div className="ai-card-tag">{t("aiWorkspace")}</div>
+            <h3>{t("smarterReviews")}</h3>
+            <p>{t("aiDescription")}</p>
             <div className="ai-note">
               <span className="ai-pulse" />
-              Human decisions always required
+              {t("humanDecision")}
             </div>
           </div>
         </aside>

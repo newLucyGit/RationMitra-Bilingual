@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -7,17 +8,22 @@ import {
   Mail,
   ArrowRight,
   ShieldCheck,
+  Languages,
 } from "lucide-react";
 import { useAuth } from "../components/auth-provider";
 
 export default function LoginForm() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, language, setLanguage, t } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  function toggleLanguage() {
+    setLanguage(language === "en" ? "mr" : "en");
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,7 +35,7 @@ export default function LoginForm() {
       router.replace("/");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to sign in.",
+        err instanceof Error ? err.message : t("loginFailed")
       );
     } finally {
       setSubmitting(false);
@@ -46,34 +52,43 @@ export default function LoginForm() {
 
           <div className="login-divider" />
 
-          <h2>सुलभ सेवा. पारदर्शक प्रक्रिया.</h2>
-          <p>
-            An AI-assisted workspace designed to help officers organise
-            and review ration card applications.
-          </p>
+          <h2>{t("loginTagline")}</h2>
+          <p>{t("loginDescription")}</p>
 
           <div className="login-security">
             <ShieldCheck size={18} />
-            Secure officer workspace
+            {t("secureWorkspace")}
           </div>
         </div>
       </div>
 
       <div className="login-form-section">
         <div className="login-form-container">
+          <div className="login-language-row">
+            <button
+              type="button"
+              className="icon-button language-toggle"
+              onClick={toggleLanguage}
+              aria-label={t("switchLanguage")}
+            >
+              <Languages size={17} />
+              {language === "en" ? "मराठी" : "English"}
+            </button>
+          </div>
+
           <div className="login-mobile-brand">
             <div className="brand-mark">र</div>
             <strong>रेशन मित्र</strong>
           </div>
 
           <div className="login-heading">
-            <span>WELCOME BACK</span>
-            <h2>Sign in to your account</h2>
-            <p>Enter your officer credentials to continue.</p>
+            <span>{t("welcomeBack")}</span>
+            <h2>{t("signInTitle")}</h2>
+            <p>{t("signInDescription")}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="login-form">
-            <label htmlFor="email">Email address</label>
+            <label htmlFor="email">{t("emailAddress")}</label>
 
             <div className="login-input-wrapper">
               <Mail size={18} />
@@ -88,14 +103,14 @@ export default function LoginForm() {
               />
             </div>
 
-            <label htmlFor="password">Password</label>
+            <label htmlFor="password">{t("password")}</label>
 
             <div className="login-input-wrapper">
               <LockKeyhole size={18} />
               <input
                 id="password"
                 type="password"
-                placeholder="Enter your password"
+                placeholder={t("passwordPlaceholder")}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
@@ -110,20 +125,20 @@ export default function LoginForm() {
               className="login-submit"
               disabled={submitting}
             >
-              {submitting ? "Signing in..." : "Sign in"}
+              {submitting ? t("signingIn") : t("signIn")}
               {!submitting && <ArrowRight size={17} />}
             </button>
           </form>
 
           <div className="login-disclaimer">
             <ShieldCheck size={15} />
-            Authorised demonstration users only.
+            {t("authorisedUsersOnly")}
           </div>
 
           <p className="login-copyright">
             रेशन मित्र · Ration Mitra
             <br />
-            Assessment prototype · Synthetic demonstration data
+            {t("assessmentPrototype")}
           </p>
         </div>
       </div>

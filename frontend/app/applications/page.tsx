@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -25,25 +26,6 @@ import Link from "next/link";
 
 const PAGE_SIZE = 8;
 
-const statusLabels: Record<ApplicationStatus, string> = {
-  RECEIVED: "Received",
-  INITIAL_REVIEW: "Initial Review",
-  DOCUMENT_REVIEW: "Document Review",
-  FINAL_REVIEW: "Final Review",
-  RETURNED: "Returned",
-  APPROVED: "Approved",
-  REJECTED: "Rejected",
-};
-
-const typeLabels: Record<ApplicationType, string> = {
-  NEW_RATION_CARD: "New Ration Card",
-  NAME_CORRECTION: "Name Correction",
-  ADD_MEMBER: "Add Family Member",
-  REMOVE_MEMBER: "Remove Family Member",
-  ADDRESS_CHANGE: "Address Change",
-  DUPLICATE_CARD: "Duplicate Card",
-};
-
 function statusClass(status: ApplicationStatus) {
   const classes: Record<ApplicationStatus, string> = {
     RECEIVED: "status-blue",
@@ -59,7 +41,40 @@ function statusClass(status: ApplicationStatus) {
 }
 
 export default function ApplicationsPage() {
-  const { user } = useAuth();
+  const { user, t, language } = useAuth();
+
+  const statusTranslationKeys: Record<ApplicationStatus, Parameters<typeof t>[0]> = {
+    RECEIVED: "received",
+    INITIAL_REVIEW: "initialReviewStatus",
+    DOCUMENT_REVIEW: "documentReviewStatus",
+    FINAL_REVIEW: "finalReviewStatus",
+    RETURNED: "returnedStatus",
+    APPROVED: "approvedStatus",
+    REJECTED: "rejectedStatus",
+  };
+
+  const typeTranslationKeys: Record<ApplicationType, Parameters<typeof t>[0]> = {
+    NEW_RATION_CARD: "newRationCard",
+    NAME_CORRECTION: "nameCorrection",
+    ADD_MEMBER: "addMember",
+    REMOVE_MEMBER: "removeMember",
+    ADDRESS_CHANGE: "addressChange",
+    DUPLICATE_CARD: "duplicateCard",
+  };
+
+  const statusLabels = Object.fromEntries(
+    Object.entries(statusTranslationKeys).map(([value, key]) => [
+      value,
+      t(key),
+    ]),
+  ) as Record<ApplicationStatus, string>;
+
+  const typeLabels = Object.fromEntries(
+    Object.entries(typeTranslationKeys).map(([value, key]) => [
+      value,
+      t(key),
+    ]),
+  ) as Record<ApplicationType, string>;
 
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,7 +111,7 @@ export default function ApplicationsPage() {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to load applications.",
+          : t("unableApplications"),
       );
     } finally {
       setLoading(false);
@@ -167,7 +182,7 @@ export default function ApplicationsPage() {
       setCreateError(
         err instanceof Error
           ? err.message
-          : "Unable to create application.",
+          : t("unableCreate"),
       );
     } finally {
       setCreating(false);
@@ -178,12 +193,9 @@ export default function ApplicationsPage() {
     <div className="applications-page">
       <section className="applications-heading">
         <div>
-          <div className="eyebrow">APPLICATION MANAGEMENT</div>
-          <h1>Applications</h1>
-          <p>
-            View, search and manage ration card applications across
-            review stages.
-          </p>
+          <div className="eyebrow">{t("applicationsEyebrow")}</div>
+          <h1>{t("applications")}</h1>
+          <p>{t("applicationsDescription")}</p>
         </div>
 
         <div className="application-heading-actions">
@@ -193,7 +205,7 @@ export default function ApplicationsPage() {
             disabled={loading}
           >
             <RefreshCw size={15} />
-            Refresh
+            {t("refresh")}
           </button>
 
           {canCreate && (
@@ -202,7 +214,7 @@ export default function ApplicationsPage() {
               onClick={() => setShowCreate(true)}
             >
               <Plus size={17} />
-              New Application
+              {t("newApplication")}
             </button>
           )}
         </div>
@@ -210,11 +222,11 @@ export default function ApplicationsPage() {
 
       <section className="application-summary">
         <div>
-          <span>Total loaded</span>
+          <span>{t("totalLoaded")}</span>
           <strong>{applications.length}</strong>
         </div>
         <div>
-          <span>Under review</span>
+          <span>{t("underReview")}</span>
           <strong>
             {
               applications.filter((app) =>
@@ -226,13 +238,13 @@ export default function ApplicationsPage() {
           </strong>
         </div>
         <div>
-          <span>Returned</span>
+          <span>{t("returned")}</span>
           <strong>
             {applications.filter((app) => app.status === "RETURNED").length}
           </strong>
         </div>
         <div>
-          <span>Completed</span>
+          <span>{t("completed")}</span>
           <strong>
             {
               applications.filter((app) =>
@@ -250,7 +262,7 @@ export default function ApplicationsPage() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search application number, applicant or district..."
+              placeholder={t("searchApplications")}
             />
           </div>
 
@@ -259,9 +271,9 @@ export default function ApplicationsPage() {
             <select
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              aria-label="Filter by status"
+              aria-label={t("filterStatus")}
             >
-              <option value="ALL">All statuses</option>
+              <option value="ALL">{t("allStatuses")}</option>
               {Object.entries(statusLabels).map(([value, label]) => (
                 <option value={value} key={value}>
                   {label}
@@ -275,9 +287,9 @@ export default function ApplicationsPage() {
             <select
               value={typeFilter}
               onChange={(event) => setTypeFilter(event.target.value)}
-              aria-label="Filter by application type"
+              aria-label={t("filterType")}
             >
-              <option value="ALL">All types</option>
+              <option value="ALL">{t("allTypes")}</option>
               {Object.entries(typeLabels).map(([value, label]) => (
                 <option value={value} key={value}>
                   {label}
@@ -289,22 +301,22 @@ export default function ApplicationsPage() {
 
         {error && (
           <div className="application-error">
-            <strong>Unable to load applications.</strong>
+            <strong>{t("unableApplications")}</strong>
             <span>{error}</span>
-            <button onClick={loadApplications}>Try again</button>
+            <button onClick={loadApplications}>{t("tryAgain")}</button>
           </div>
         )}
 
         {loading ? (
           <div className="application-state">
             <div className="loading-spinner" />
-            <p>Loading applications...</p>
+            <p>{t("loadingApplications")}</p>
           </div>
         ) : !error && paginatedApplications.length === 0 ? (
           <div className="application-state">
             <FileText size={30} />
-            <strong>No applications found</strong>
-            <p>Try changing your search or filters.</p>
+            <strong>{t("noApplicationsFound")}</strong>
+            <p>{t("changeFilters")}</p>
           </div>
         ) : !error ? (
           <>
@@ -312,12 +324,12 @@ export default function ApplicationsPage() {
               <table>
                 <thead>
                   <tr>
-                    <th>APPLICATION</th>
-                    <th>APPLICANT</th>
-                    <th>APPLICATION TYPE</th>
-                    <th>LOCATION</th>
-                    <th>SUBMITTED</th>
-                    <th>STATUS</th>
+                    <th>{t("application")}</th>
+                    <th>{t("applicant")}</th>
+                    <th>{t("applicationType")}</th>
+                    <th>{t("location")}</th>
+                    <th>{t("submitted")}</th>
+                    <th>{t("status")}</th>
                   </tr>
                 </thead>
 
@@ -326,7 +338,9 @@ export default function ApplicationsPage() {
                     <tr
                       key={app.id}
                       className="clickable-application-row"
-                      onClick={() => window.location.assign(`/applications/${app.id}`)}
+                      onClick={() =>
+                        window.location.assign(`/applications/${app.id}`)
+                      }
                     >
                       <td>
                         <strong className="application-id">
@@ -348,11 +362,14 @@ export default function ApplicationsPage() {
                       </td>
 
                       <td>
-                        {new Date(app.created_at).toLocaleDateString("en-IN", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {new Date(app.created_at).toLocaleDateString(
+                          language === "mr" ? "mr-IN" : "en-IN",
+                          {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          },
+                        )}
                       </td>
 
                       <td>
@@ -370,12 +387,13 @@ export default function ApplicationsPage() {
 
             <div className="application-pagination">
               <span>
-                Showing{" "}
+                {t("showing")}{" "}
                 {filteredApplications.length === 0
                   ? 0
                   : (page - 1) * PAGE_SIZE + 1}
-                –{Math.min(page * PAGE_SIZE, filteredApplications.length)} of{" "}
-                {filteredApplications.length} applications
+                –{Math.min(page * PAGE_SIZE, filteredApplications.length)}{" "}
+                {t("of")} {filteredApplications.length}{" "}
+                {t("applications").toLowerCase()}
               </span>
 
               <div>
@@ -383,7 +401,7 @@ export default function ApplicationsPage() {
                   className="pagination-button"
                   onClick={() => setPage((current) => current - 1)}
                   disabled={page === 1}
-                  aria-label="Previous page"
+                  aria-label={t("previousPage")}
                 >
                   <ChevronLeft size={17} />
                 </button>
@@ -396,7 +414,7 @@ export default function ApplicationsPage() {
                   className="pagination-button"
                   onClick={() => setPage((current) => current + 1)}
                   disabled={page >= totalPages}
-                  aria-label="Next page"
+                  aria-label={t("nextPage")}
                 >
                   <ChevronRight size={17} />
                 </button>
@@ -419,9 +437,9 @@ export default function ApplicationsPage() {
           <div className="create-modal">
             <div className="modal-heading">
               <div>
-                <span className="eyebrow">APPLICATION INTAKE</span>
-                <h2>Create New Application</h2>
-                <p>Enter the applicant's basic details.</p>
+                <span className="eyebrow">{t("applicationIntake")}</span>
+                <h2>{t("createNew")}</h2>
+                <p>{t("applicantDetails")}</p>
               </div>
 
               <button
@@ -438,31 +456,34 @@ export default function ApplicationsPage() {
 
             <form onSubmit={handleCreate}>
               <div className="form-field">
-                <label>Application Number</label>
+                <label>{t("applicationNumber")}</label>
                 <input
                   required
                   value={form.application_number}
                   onChange={(event) =>
-                    setForm({ ...form, application_number: event.target.value })
+                    setForm({
+                      ...form,
+                      application_number: event.target.value,
+                    })
                   }
                   placeholder="RM-DEMO-2026-005"
                 />
               </div>
 
               <div className="form-field">
-                <label>Applicant Name</label>
+                <label>{t("applicantName")}</label>
                 <input
                   required
                   value={form.applicant_name}
                   onChange={(event) =>
                     setForm({ ...form, applicant_name: event.target.value })
                   }
-                  placeholder="Enter applicant's full name"
+                  placeholder={t("enterApplicantName")}
                 />
               </div>
 
               <div className="form-field">
-                <label>Application Type</label>
+                <label>{t("applicationType")}</label>
                 <select
                   value={form.application_type}
                   onChange={(event) =>
@@ -482,7 +503,7 @@ export default function ApplicationsPage() {
 
               <div className="form-grid">
                 <div className="form-field">
-                  <label>District</label>
+                  <label>{t("district")}</label>
                   <input
                     required
                     value={form.district}
@@ -494,7 +515,7 @@ export default function ApplicationsPage() {
                 </div>
 
                 <div className="form-field">
-                  <label>Taluka</label>
+                  <label>{t("taluka")}</label>
                   <input
                     required
                     value={form.taluka}
@@ -507,7 +528,7 @@ export default function ApplicationsPage() {
               </div>
 
               <div className="form-field">
-                <label>Village / Locality</label>
+                <label>{t("village")}</label>
                 <input
                   required
                   value={form.village}
@@ -529,7 +550,7 @@ export default function ApplicationsPage() {
                   onClick={() => setShowCreate(false)}
                   disabled={creating}
                 >
-                  Cancel
+                  {t("cancel")}
                 </button>
 
                 <button
@@ -537,7 +558,7 @@ export default function ApplicationsPage() {
                   className="primary-button"
                   disabled={creating}
                 >
-                  {creating ? "Creating..." : "Create Application"}
+                  {creating ? t("creating") : t("createApplication")}
                   {!creating && <Plus size={16} />}
                 </button>
               </div>

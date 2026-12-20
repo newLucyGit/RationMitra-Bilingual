@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -35,23 +36,12 @@ import type {
   AIAnalysis,
 } from "../../../lib/api";
 
-import type { Application, ApplicationStatus } from "../../../lib/types";
+import type { Application, ApplicationStatus, ApplicationType } from "../../../lib/types";
 
 import { useAuth } from "../../../components/auth-provider";
-
 import WorkflowActions from "./workflow-actions";
 
 type Tab = "overview" | "documents" | "workflow" | "ai" | "audit";
-
-const statusLabels: Record<ApplicationStatus, string> = {
-  RECEIVED: "Received",
-  INITIAL_REVIEW: "Initial Review",
-  DOCUMENT_REVIEW: "Document Review",
-  FINAL_REVIEW: "Final Review",
-  RETURNED: "Returned",
-  APPROVED: "Approved",
-  REJECTED: "Rejected",
-};
 
 const statusClasses: Record<ApplicationStatus, string> = {
   RECEIVED: "status-blue",
@@ -63,14 +53,36 @@ const statusClasses: Record<ApplicationStatus, string> = {
   REJECTED: "status-red",
 };
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const statusKeys: Record<ApplicationStatus, string> = {
+  RECEIVED: "received",
+  INITIAL_REVIEW: "initialReviewStatus",
+  DOCUMENT_REVIEW: "documentReviewStatus",
+  FINAL_REVIEW: "finalReviewStatus",
+  RETURNED: "returnedStatus",
+  APPROVED: "approvedStatus",
+  REJECTED: "rejectedStatus",
+};
+
+const applicationTypeKeys: Record<ApplicationType, string> = {
+  NEW_RATION_CARD: "newRationCard",
+  NAME_CORRECTION: "nameCorrection",
+  ADD_MEMBER: "addMember",
+  REMOVE_MEMBER: "removeMember",
+  ADDRESS_CHANGE: "addressChange",
+  DUPLICATE_CARD: "duplicateCard",
+};
+
+function formatDate(value: string, language: "en" | "mr") {
+  return new Date(value).toLocaleString(
+    language === "mr" ? "mr-IN" : "en-IN",
+    {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    },
+  );
 }
 
 export default function ApplicationDetails({
@@ -79,8 +91,15 @@ export default function ApplicationDetails({
   applicationId: string;
 }) {
   const id = Number(applicationId);
+  const { user, t, language } = useAuth();
 
-  const { user } = useAuth();
+  const statusLabels = Object.fromEntries(
+    Object.entries(statusKeys).map(([status, key]) => [status, t(key as never)]),
+  ) as Record<ApplicationStatus, string>;
+
+  const applicationTypeLabels = Object.fromEntries(
+    Object.entries(applicationTypeKeys).map(([type, key]) => [type, t(key as never)]),
+  ) as Record<ApplicationType, string>;
 
   const [aiRunning, setAiRunning] = useState(false);
   const [aiError, setAiError] = useState("");
@@ -148,7 +167,7 @@ export default function ApplicationDetails({
     event.preventDefault();
 
     if (!selectedFile) {
-      setUploadError("Please select a document.");
+      setUploadError(t("pleaseSelectDocument"));
       return;
     }
 
@@ -163,7 +182,7 @@ export default function ApplicationDetails({
       await loadDetails();
     } catch (err) {
       setUploadError(
-        err instanceof Error ? err.message : "Document upload failed.",
+        err instanceof Error ? err.message : t("documentUploadFailed"),
       );
     } finally {
       setUploading(false);
@@ -182,56 +201,60 @@ export default function ApplicationDetails({
 
       URL.revokeObjectURL(url);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Download failed.");
+      alert(err instanceof Error ? err.message : t("downloadFailed"));
     }
   }
 
   async function handleRunAI() {
     if (!application) return;
-  
+
     setAiError("");
     setAiSuccess("");
-  
+
     const stageByStatus = {
       INITIAL_REVIEW: "INITIAL_REVIEW",
       DOCUMENT_REVIEW: "DOCUMENT_REVIEW",
       FINAL_REVIEW: "FINAL_REVIEW",
     } as const;
-  
-    const stage = stageByStatus[
-      application.status as keyof typeof stageByStatus
-    ];
-  
+
+    const stage =
+      stageByStatus[application.status as keyof typeof stageByStatus];
+
     if (!stage) {
-      setAiError("AI analysis is not available at this workflow stage.");
+      setAiError(t("aiUnavailable"));
       return;
     }
-  
+
     const requiredRole = {
       INITIAL_REVIEW: "scrutiny_officer",
       DOCUMENT_REVIEW: "reviewing_officer",
       FINAL_REVIEW: "decision_officer",
     }[stage];
-  
+
     const roles = user?.roles ?? [];
-  
+
     if (!roles.includes(requiredRole) && !roles.includes("administrator")) {
-      setAiError(`This analysis requires the ${requiredRole.replaceAll("_", " ")} role.`);
+      setAiError(
+        t("aiRoleRequired").replace(
+          "{role}",
+          requiredRole.replaceAll("_", " "),
+        ),
+      );
       return;
     }
-  
+
     try {
       setAiRunning(true);
-  
+
       await analyzeApplication(id, {
         stage,
         additional_context: additionalContext.trim(),
       });
-  
+
       const updatedAnalyses = await getAIAnalyses(id);
       setAnalyses(updatedAnalyses);
       setAdditionalContext("");
-      setAiSuccess("AI analysis completed and saved successfully.");
+      setAiSuccess(t("aiSuccess"));
     } catch (err) {
       setAiError(
         err instanceof Error ? err.message : "Unable to run AI analysis.",
@@ -245,7 +268,7 @@ export default function ApplicationDetails({
     return (
       <div className="application-state">
         <div className="loading-spinner" />
-        <p>Loading application workspace...</p>
+        <p>{t("loadingApplications")}</p>
       </div>
     );
   }
@@ -253,36 +276,44 @@ export default function ApplicationDetails({
   if (error || !application) {
     return (
       <div className="detail-error">
-        <h2>Unable to open application</h2>
-        <p>{error || "Application not found."}</p>
+        <h2>{t("unableToOpen")}</h2>
+        <p>{error || t("applicationNotFound")}</p>
         <Link href="/applications" className="primary-button">
           <ArrowLeft size={16} />
-          Back to applications
+          {t("backToApplications")}
         </Link>
       </div>
     );
   }
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: "overview", label: "Overview" },
-    { id: "documents", label: "Documents", count: documents.length },
-    { id: "workflow", label: "Workflow", count: workflow.length },
-    { id: "ai", label: "AI Analysis", count: analyses.length },
-    { id: "audit", label: "Audit History", count: audit.length },
+    { id: "overview", label: t("overview") },
+    { id: "documents", label: t("documents"), count: documents.length },
+    { id: "workflow", label: t("workflow"), count: workflow.length },
+    { id: "ai", label: t("aiAnalysis"), count: analyses.length },
+    { id: "audit", label: t("auditHistory"), count: audit.length },
   ];
+
+  const documentTypeLabels: Record<string, string> = {
+    IDENTITY_PROOF: t("identityProof"),
+    ADDRESS_PROOF: t("addressProof"),
+    AGE_PROOF: t("ageProof"),
+    INCOME_PROOF: t("incomeProof"),
+    OTHER: t("other"),
+  };
 
   return (
     <div className="detail-page">
       <Link href="/applications" className="back-link">
         <ArrowLeft size={16} />
-        Back to applications
+        {t("backToApplications")}
       </Link>
 
       <section className="detail-header">
         <div>
-          <div className="eyebrow">APPLICATION WORKSPACE</div>
+          <div className="eyebrow">{t("detailEyebrow")}</div>
           <h1>{application.application_number}</h1>
-          <p>Review applicant information, documents and case history.</p>
+          <p>{t("detailDescription")}</p>
         </div>
 
         <div className="detail-header-actions">
@@ -295,7 +326,7 @@ export default function ApplicationDetails({
             disabled={loading}
           >
             <RefreshCw size={15} />
-            Refresh
+            {t("refresh")}
           </button>
         </div>
       </section>
@@ -304,7 +335,7 @@ export default function ApplicationDetails({
         <div className="detail-summary-card">
           <User size={18} />
           <div>
-            <span>Applicant</span>
+            <span>{t("applicant")}</span>
             <strong>{application.applicant_name}</strong>
           </div>
         </div>
@@ -312,15 +343,15 @@ export default function ApplicationDetails({
         <div className="detail-summary-card">
           <FileText size={18} />
           <div>
-            <span>Application Type</span>
-            <strong>{application.application_type.replaceAll("_", " ")}</strong>
+            <span>{t("applicationType")}</span>
+            <strong>{applicationTypeLabels[application.application_type]}</strong>
           </div>
         </div>
 
         <div className="detail-summary-card">
           <MapPin size={18} />
           <div>
-            <span>Location</span>
+            <span>{t("location")}</span>
             <strong>{application.district}, {application.taluka}</strong>
           </div>
         </div>
@@ -328,8 +359,8 @@ export default function ApplicationDetails({
         <div className="detail-summary-card">
           <CalendarDays size={18} />
           <div>
-            <span>Submitted</span>
-            <strong>{formatDate(application.created_at)}</strong>
+            <span>{t("submitted")}</span>
+            <strong>{formatDate(application.created_at, language)}</strong>
           </div>
         </div>
       </section>
@@ -354,41 +385,41 @@ export default function ApplicationDetails({
           {activeTab === "overview" && (
             <div className="overview-content">
               <div className="section-heading">
-                <h2>Applicant Information</h2>
-                <p>Information recorded against this application.</p>
+                <h2>{t("applicantInformation")}</h2>
+                <p>{t("recordedInformation")}</p>
               </div>
 
               <div className="detail-fields">
                 <div>
-                  <span>Application Number</span>
+                  <span>{t("applicationNumber")}</span>
                   <strong>{application.application_number}</strong>
                 </div>
                 <div>
-                  <span>Applicant Name</span>
+                  <span>{t("applicantName")}</span>
                   <strong>{application.applicant_name}</strong>
                 </div>
                 <div>
-                  <span>District</span>
+                  <span>{t("district")}</span>
                   <strong>{application.district}</strong>
                 </div>
                 <div>
-                  <span>Taluka</span>
+                  <span>{t("taluka")}</span>
                   <strong>{application.taluka}</strong>
                 </div>
                 <div>
-                  <span>Village / Locality</span>
+                  <span>{t("village")}</span>
                   <strong>{application.village}</strong>
                 </div>
                 <div>
-                  <span>Application Type</span>
-                  <strong>{application.application_type.replaceAll("_", " ")}</strong>
+                  <span>{t("applicationType")}</span>
+                  <strong>{applicationTypeLabels[application.application_type]}</strong>
                 </div>
                 <div>
-                  <span>Current Status</span>
+                  <span>{t("currentStatus")}</span>
                   <strong>{statusLabels[application.status]}</strong>
                 </div>
                 <div>
-                  <span>Created By (User ID)</span>
+                  <span>{t("createdBy")}</span>
                   <strong>{application.created_by}</strong>
                 </div>
               </div>
@@ -396,19 +427,19 @@ export default function ApplicationDetails({
               <div className="overview-shortcuts">
                 <button onClick={() => setActiveTab("documents")}>
                   <FileText size={17} />
-                  View documents
+                  {t("viewDocuments")}
                 </button>
                 <button onClick={() => setActiveTab("workflow")}>
                   <Clock3 size={17} />
-                  View workflow history
+                  {t("viewWorkflowHistory")}
                 </button>
                 <button onClick={() => setActiveTab("ai")}>
                   <Sparkles size={17} />
-                  View AI analyses
+                  {t("viewAIAnalyses")}
                 </button>
                 <button onClick={() => setActiveTab("audit")}>
                   <ShieldCheck size={17} />
-                  View audit history
+                  {t("viewAuditHistory")}
                 </button>
               </div>
             </div>
@@ -418,41 +449,45 @@ export default function ApplicationDetails({
             <div>
               <div className="section-heading section-heading-actions">
                 <div>
-                  <h2>Application Documents</h2>
-                  <p>Uploaded supporting documents for this application.</p>
+                  <h2>{t("applicationDocuments")}</h2>
+                  <p>{t("uploadedDocuments")}</p>
                 </div>
                 <button
                   className="primary-button"
                   onClick={() => setShowUpload(true)}
                 >
                   <Upload size={16} />
-                  Upload Document
+                  {t("uploadDocument")}
                 </button>
               </div>
 
               {documents.length === 0 ? (
                 <div className="empty-detail">
                   <FileText size={30} />
-                  <strong>No documents uploaded</strong>
-                  <p>Upload a document to associate it with this application.</p>
+                  <strong>{t("noDocuments")}</strong>
+                  <p>{t("uploadDocumentHint")}</p>
                 </div>
               ) : (
                 <div className="detail-record-list">
                   {documents.map((doc) => (
                     <div className="document-record" key={doc.id}>
-                      <div className="record-icon"><FileText size={19} /></div>
+                      <div className="record-icon">
+                        <FileText size={19} />
+                      </div>
                       <div className="record-main">
                         <strong>{doc.original_filename}</strong>
                         <span>
-                          {doc.document_type.replaceAll("_", " ")} ·{" "}
-                          {(doc.file_size / 1024).toFixed(1)} KB ·{" "}
-                          {formatDate(doc.created_at)}
+                          {documentTypeLabels[doc.document_type] ||
+                            doc.document_type.replaceAll("_", " ")}{" "}
+                          · {(doc.file_size / 1024).toFixed(1)} KB ·{" "}
+                          {formatDate(doc.created_at, language)}
                         </span>
                         {doc.description && <p>{doc.description}</p>}
                       </div>
                       <button
                         className="icon-button"
-                        title="Download document"
+                        title={t("downloadDocument")}
+                        aria-label={t("downloadDocument")}
                         onClick={() => handleDownload(doc)}
                       >
                         <Download size={18} />
@@ -470,15 +505,16 @@ export default function ApplicationDetails({
                 application={application}
                 onUpdated={loadDetails}
               />
+
               <div className="section-heading">
-                <h2>Workflow History</h2>
-                <p>Recorded application stage changes and resubmissions.</p>
+                <h2>{t("workflowHistory")}</h2>
+                <p>{t("workflowHistoryDescription")}</p>
               </div>
 
               {workflow.length === 0 ? (
                 <div className="empty-detail">
                   <Clock3 size={30} />
-                  <strong>No workflow events yet</strong>
+                  <strong>{t("noWorkflowEvents")}</strong>
                 </div>
               ) : (
                 <div className="timeline">
@@ -490,12 +526,13 @@ export default function ApplicationDetails({
                           {event.event_type.replaceAll("_", " ")}
                         </strong>
                         <p>
-                          {event.from_status || "Application created"} →{" "}
+                          {event.from_status || t("applicationCreated")} →{" "}
                           {event.to_status}
                         </p>
                         {event.remarks && <p>{event.remarks}</p>}
                         <span>
-                          User {event.performed_by} · {formatDate(event.created_at)}
+                          User {event.performed_by} ·{" "}
+                          {formatDate(event.created_at, language)}
                         </span>
                       </div>
                     </div>
@@ -506,65 +543,62 @@ export default function ApplicationDetails({
           )}
 
           {activeTab === "ai" && (
-              <div>
-                <div className="ai-workspace-header">
-                  <div className="section-heading">
-                    <h2>AI Review Assistance</h2>
-                    <p>
-                      Generate a stage-specific case analysis. Officer review and
-                      human decisions remain mandatory.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="primary-button"
-                    onClick={handleRunAI}
-                    disabled={
-                      aiRunning ||
-                      !["INITIAL_REVIEW", "DOCUMENT_REVIEW", "FINAL_REVIEW"].includes(
-                        application.status,
-                      )
-                    }
-                  >
-                    <Sparkles size={16} />
-                    {aiRunning ? "Analysing..." : "Run AI Analysis"}
-                  </button>
-                </div>
-
-                <div className="ai-context-panel">
-                  <label htmlFor="ai-additional-context">
-                    Additional officer context (optional)
-                  </label>
-                  <textarea
-                    id="ai-additional-context"
-                    rows={2}
-                    value={additionalContext}
-                    onChange={(event) => setAdditionalContext(event.target.value)}
-                    placeholder="Add relevant context for the AI review..."
-                    disabled={aiRunning}
-                  />
-                  <span className="field-hint">
-                    The analysis uses application details, document metadata and
-                    available workflow history. Uploaded file contents are not
-                    currently processed.
-                  </span>
-                </div>
-
-                {aiError && <div className="workflow-feedback error">{aiError}</div>}
-                {aiSuccess && (
-                  <div className="workflow-feedback success">{aiSuccess}</div>
-                )}
-
+            <div>
+              <div className="ai-workspace-header">
                 <div className="section-heading">
-                  <h2>AI Review History</h2>
-                  <p>Saved AI summaries and findings for this application.</p>
+                  <h2>{t("aiReviewAssistance")}</h2>
+                  <p>{t("aiReviewDescription")}</p>
                 </div>
+
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={handleRunAI}
+                  disabled={
+                    aiRunning ||
+                    ![
+                      "INITIAL_REVIEW",
+                      "DOCUMENT_REVIEW",
+                      "FINAL_REVIEW",
+                    ].includes(application.status)
+                  }
+                >
+                  <Sparkles size={16} />
+                  {aiRunning ? t("analysing") : t("runAIAnalysis")}
+                </button>
+              </div>
+
+              <div className="ai-context-panel">
+                <label htmlFor="ai-additional-context">
+                  {t("additionalOfficerContext")}
+                </label>
+                <textarea
+                  id="ai-additional-context"
+                  rows={2}
+                  value={additionalContext}
+                  onChange={(event) => setAdditionalContext(event.target.value)}
+                  placeholder={t("aiContextPlaceholder")}
+                  disabled={aiRunning}
+                />
+                <span className="field-hint">{t("aiContextHint")}</span>
+              </div>
+
+              {aiError && (
+                <div className="workflow-feedback error">{aiError}</div>
+              )}
+              {aiSuccess && (
+                <div className="workflow-feedback success">{aiSuccess}</div>
+              )}
+
+              <div className="section-heading">
+                <h2>{t("aiReviewHistory")}</h2>
+                <p>{t("savedAIResults")}</p>
+              </div>
 
               {analyses.length === 0 ? (
                 <div className="empty-detail">
                   <Sparkles size={30} />
-                  <strong>No AI analyses recorded</strong>
+                  <strong>{t("noAIAnalyses")}</strong>
                 </div>
               ) : (
                 <div className="ai-analysis-list">
@@ -575,7 +609,9 @@ export default function ApplicationDetails({
                       <article className="analysis-record" key={analysis.id}>
                         <div className="analysis-record-header">
                           <div>
-                            <span className="eyebrow">{analysis.stage.replaceAll("_", " ")}</span>
+                            <span className="eyebrow">
+                              {analysis.stage.replaceAll("_", " ")}
+                            </span>
                             <h3>Analysis #{analysis.id}</h3>
                           </div>
                           <span className="status-badge status-green">
@@ -583,11 +619,13 @@ export default function ApplicationDetails({
                           </span>
                         </div>
 
-                        <p>{analysis.summary || result?.summary || "No summary available."}</p>
+                        <p>
+                          {analysis.summary || result?.summary || t("noSummary")}
+                        </p>
 
                         {result?.missing_information?.length ? (
                           <div className="analysis-subsection">
-                            <strong>Potential missing information</strong>
+                            <strong>{t("potentialMissingInformation")}</strong>
                             <ul>
                               {result.missing_information.map((item, index) => (
                                 <li key={index}>{item}</li>
@@ -598,13 +636,15 @@ export default function ApplicationDetails({
 
                         {analysis.findings.map((finding) => (
                           <div className="finding-record" key={finding.id}>
-                            <span className={`status-badge ${
-                              finding.severity === "HIGH"
-                                ? "status-red"
-                                : finding.severity === "MEDIUM"
-                                  ? "status-amber"
-                                  : "status-blue"
-                            }`}>
+                            <span
+                              className={`status-badge ${
+                                finding.severity === "HIGH"
+                                  ? "status-red"
+                                  : finding.severity === "MEDIUM"
+                                    ? "status-amber"
+                                    : "status-blue"
+                              }`}
+                            >
                               {finding.severity}
                             </span>
                             <strong>{finding.title}</strong>
@@ -615,7 +655,7 @@ export default function ApplicationDetails({
 
                         {result?.recommended_actions?.length ? (
                           <div className="analysis-subsection">
-                            <strong>Suggested actions</strong>
+                            <strong>{t("suggestedActions")}</strong>
                             <ul>
                               {result.recommended_actions.map((item, index) => (
                                 <li key={index}>{item}</li>
@@ -626,12 +666,12 @@ export default function ApplicationDetails({
 
                         <div className="analysis-meta">
                           {analysis.provider} · {analysis.model_name} ·{" "}
-                          {formatDate(analysis.created_at)}
+                          {formatDate(analysis.created_at, language)}
                         </div>
 
                         <div className="human-review-note">
                           <ShieldCheck size={16} />
-                          AI assistance only. Human decision required.
+                          {t("humanDecisionRequired")}
                         </div>
                       </article>
                     );
@@ -644,14 +684,14 @@ export default function ApplicationDetails({
           {activeTab === "audit" && (
             <div>
               <div className="section-heading">
-                <h2>Audit History</h2>
-                <p>Traceable records of actions performed on this application.</p>
+                <h2>{t("auditHistory")}</h2>
+                <p>{t("auditDescription")}</p>
               </div>
 
               {audit.length === 0 ? (
                 <div className="empty-detail">
                   <ShieldCheck size={30} />
-                  <strong>No audit events recorded</strong>
+                  <strong>{t("noAuditEvents")}</strong>
                 </div>
               ) : (
                 <div className="timeline">
@@ -662,7 +702,8 @@ export default function ApplicationDetails({
                         <strong>{event.action.replaceAll("_", " ")}</strong>
                         <p>{event.description}</p>
                         <span>
-                          User {event.user_id} · {formatDate(event.created_at)}
+                          User {event.user_id} ·{" "}
+                          {formatDate(event.created_at, language)}
                         </span>
                       </div>
                     </div>
@@ -679,14 +720,14 @@ export default function ApplicationDetails({
           <div className="create-modal">
             <div className="modal-heading">
               <div>
-                <span className="eyebrow">DOCUMENT MANAGEMENT</span>
-                <h2>Upload Document</h2>
-                <p>Attach a PDF, JPG or PNG to this application.</p>
+                <span className="eyebrow">{t("documentManagement")}</span>
+                <h2>{t("uploadDocument")}</h2>
+                <p>{t("attachDocument")}</p>
               </div>
               <button
                 className="modal-close"
                 onClick={() => setShowUpload(false)}
-                aria-label="Close"
+                aria-label={t("close")}
               >
                 <X size={19} />
               </button>
@@ -694,21 +735,21 @@ export default function ApplicationDetails({
 
             <form onSubmit={handleUpload}>
               <div className="form-field">
-                <label>Document Type</label>
+                <label>{t("documentType")}</label>
                 <select
                   value={documentType}
                   onChange={(event) => setDocumentType(event.target.value)}
                 >
-                  <option value="IDENTITY_PROOF">Identity Proof</option>
-                  <option value="ADDRESS_PROOF">Address Proof</option>
-                  <option value="AGE_PROOF">Age Proof</option>
-                  <option value="INCOME_PROOF">Income Proof</option>
-                  <option value="OTHER">Other</option>
+                  <option value="IDENTITY_PROOF">{t("identityProof")}</option>
+                  <option value="ADDRESS_PROOF">{t("addressProof")}</option>
+                  <option value="AGE_PROOF">{t("ageProof")}</option>
+                  <option value="INCOME_PROOF">{t("incomeProof")}</option>
+                  <option value="OTHER">{t("other")}</option>
                 </select>
               </div>
 
               <div className="form-field">
-                <label>Select File</label>
+                <label>{t("selectFile")}</label>
                 <input
                   type="file"
                   accept=".pdf,.jpg,.jpeg,.png"
@@ -717,15 +758,15 @@ export default function ApplicationDetails({
                     setSelectedFile(event.target.files?.[0] || null)
                   }
                 />
-                <span className="field-hint">Maximum file size: 10 MB.</span>
+                <span className="field-hint">{t("maxFileSize")}</span>
               </div>
 
               <div className="form-field">
-                <label>Description (optional)</label>
+                <label>{t("descriptionOptional")}</label>
                 <input
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
-                  placeholder="Short document description"
+                  placeholder={t("documentDescriptionPlaceholder")}
                 />
               </div>
 
@@ -740,14 +781,14 @@ export default function ApplicationDetails({
                   onClick={() => setShowUpload(false)}
                   disabled={uploading}
                 >
-                  Cancel
+                  {t("cancel")}
                 </button>
                 <button
                   type="submit"
                   className="primary-button"
                   disabled={uploading}
                 >
-                  {uploading ? "Uploading..." : "Upload"}
+                  {uploading ? t("uploading") : t("upload")}
                   {!uploading && <Upload size={16} />}
                 </button>
               </div>
