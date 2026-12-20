@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Ration Mitra (रेशन मित्र)
 
 **AI-Assisted Ration Card Application Review and Workflow Management System**
@@ -354,3 +355,6 @@ Potential improvements beyond the current assessment scope include:
 
 **Ration Mitra (रेशन मित्र)**  
 *AI-assisted application review, with human decisions at the centre.*
+=======
+# RationMitra-Bilingual
+>>>>>>> origin/main
